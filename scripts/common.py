@@ -14,7 +14,7 @@ TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TG_CHAT = str(os.environ.get("TELEGRAM_CHAT_ID", ""))
 IG_TOKEN = os.environ.get("IG_ACCESS_TOKEN", "")
 IG_USER = os.environ.get("IG_USER_ID", "me")
-IG_API = "https://graph.instagram.com/" + os.environ.get("IG_API_VERSION", "v25.0")
+IG_API = "https://graph.facebook.com/" + os.environ.get("IG_API_VERSION", "v25.0")
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
 BRANCH = os.environ.get("GITHUB_REF_NAME", "main")
 
