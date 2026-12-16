@@ -14,6 +14,7 @@ import json
 import os
 import random
 import re
+import sys
 import time
 
 import requests
@@ -27,6 +28,7 @@ GEMINI_MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-flash-lates
 REPORT = os.environ.get("REPORT") == "1"
 NEEDED = ["instagram_basic", "instagram_manage_comments", "instagram_manage_messages"]
 UTC = dt.timezone.utc
+sys.stdout.reconfigure(line_buffering=True)
 
 
 def now():
@@ -154,21 +156,41 @@ def gate_messages(text, cfg):
             {"text": plain}]
 
 
+PAGES = {"ids": None}
+
+
+def senders():
+    """Where a normal DM can be sent from: the IG account, then its Facebook Page(s)."""
+    if PAGES["ids"] is None:
+        PAGES["ids"] = []
+        try:
+            for p in ig("GET", "me/accounts", fields="id,instagram_business_account").get("data", []):
+                if str((p.get("instagram_business_account") or {}).get("id")) == str(IG_USER):
+                    PAGES["ids"].append(p["id"])
+        except Exception as e:
+            print("me/accounts failed:", e)
+    return [IG_USER] + PAGES["ids"]
+
+
 def send_variants(recipient, variants):
     last = None
-    for v in variants:
-        try:
-            return ig("POST", f"{IG_USER}/messages", recipient=json.dumps(recipient),
-                      message=json.dumps(v, ensure_ascii=False))
-        except Exception as e:
-            last = e
-            print("message variant failed, trying simpler one:", e)
+    owners = [IG_USER] if "comment_id" in recipient else senders()
+    for owner in owners:
+        for v in variants:
+            try:
+                extra = {} if "comment_id" in recipient else {"messaging_type": "RESPONSE"}
+                return ig("POST", f"{owner}/messages", recipient=json.dumps(recipient),
+                          message=json.dumps(v, ensure_ascii=False), **extra)
+            except Exception as e:
+                last = e
+                print(f"send via {owner} failed ({list(v)}):", e)
+                if "allowed window" in str(e):
+                    break  # simpler message won't help, try the next sender
     raise last
 
 
 def send_dm(igsid, text):
-    return ig("POST", f"{IG_USER}/messages", recipient=json.dumps({"id": igsid}),
-              message=json.dumps({"text": text[:990]}, ensure_ascii=False))
+    return send_variants({"id": igsid}, [{"text": text[:990]}])
 
 
 def profile(igsid):
@@ -214,12 +236,13 @@ def check_follow_gate(cfg, state, by_media, log, problems):
             if not key:
                 continue
             g = waiting[key]
-            if msg["created_time"] <= g["asked_at"] or msg["id"] == g.get("last_msg"):
+            if msg["created_time"] <= g["asked_at"] or msg["id"] == g.get("seen_msg"):
                 break  # newest message first; nothing new from this person
-            g["last_msg"] = msg["id"]
             name = frm.get("username") or g.get("name", "")
+            print(f"gate: @{name} msg_from_id={uid} key={key} msg_time={msg['created_time']} asked={g['asked_at']}")
             try:
                 prof = profile(uid)
+                print(f"gate: @{name} follows={prof.get('is_user_follow_business')}")
                 if prof.get("is_user_follow_business"):
                     send_dm(uid, guide_text(cfg, g["keyword"], name, by_media.get(g.get("media", ""))))
                     g["status"] = "delivered"
@@ -229,8 +252,16 @@ def check_follow_gate(cfg, state, by_media, log, problems):
                     send_variants({"id": uid}, gate_messages(
                         fill(cfg.get("not_following_dm", ""), name=name, keyword=g["keyword"]), cfg))
                     log.append(f"⏳ @{name} ne abhi follow nahi kiya → reminder bheja")
+                g["seen_msg"] = msg["id"]  # only after success, so a failure is retried next run
             except Exception as e:
-                problems.append(f"Follow check fail (@{name}): {e}")
+                if "allowed window" in str(e):
+                    # Instagram didn't count this as a real reply (no 24h window) -> skip it, wait for a real one
+                    g["seen_msg"] = msg["id"]
+                    print(f"window closed for @{name}, waiting for a new message")
+                    problems.append(f"@{name} la guide pathavta ala nahi (Instagram: 24h window band). "
+                                    "Tyanni DM madhe navin message pathavla ki bot parat try karel.")
+                else:
+                    problems.append(f"Follow check fail (@{name}): {e}")
             break
     # give up on people who never answered within 7 days
     cutoff = (now() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S+0000")
@@ -411,6 +442,8 @@ def run(state):
 
     if log and cfg.get("telegram_summary", True):
         tg_text("💬 Comment auto-reply:\n" + "\n".join(log))
+    for p in problems:
+        print("PROBLEM:", p)
     if problems:
         hint = ""
         if any("permission" in p.lower() or "(#10)" in p or "(#200)" in p or "(#3)" in p for p in problems):
