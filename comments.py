@@ -25,7 +25,7 @@ STATE_FILE = ROOT / "state" / "comment_replies.json"
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash"] if m]
 REPORT = os.environ.get("REPORT") == "1"
-NEEDED = ["instagram_basic", "instagram_manage_comments", "instagram_manage_messages", "pages_read_engagement"]
+NEEDED = ["instagram_basic", "instagram_manage_comments", "instagram_manage_messages"]
 UTC = dt.timezone.utc
 
 
@@ -130,6 +130,86 @@ def public_reply(comment_id, text):
     return ig("POST", f"{comment_id}/replies", message=text)
 
 
+def guide_text(cfg, word, name, post):
+    entry = {k.upper(): v for k, v in cfg.get("keywords", {}).items()}.get(word, {})
+    text = fill(entry.get("dm") or cfg.get("default_dm", ""), name=name, keyword=word,
+                post_summary=post_summary(post))
+    if entry.get("link"):
+        text += "\n\n📎 " + entry["link"]
+    return text
+
+
+def send_dm(igsid, text):
+    return ig("POST", f"{IG_USER}/messages", recipient=json.dumps({"id": igsid}),
+              message=json.dumps({"text": text[:990]}, ensure_ascii=False))
+
+
+def profile(igsid):
+    return ig("GET", igsid, fields="username,is_user_follow_business")
+
+
+def list_conversations(state):
+    """Recent Instagram DM threads. Tries the IG account first, then its Facebook Page."""
+    fields = "participants,updated_time,messages.limit(5){id,from,message,created_time}"
+    owners = [state["conv_owner"]] if state.get("conv_owner") else []
+    owners.append(IG_USER)
+    try:
+        for p in ig("GET", "me/accounts", fields="id,instagram_business_account").get("data", []):
+            if str((p.get("instagram_business_account") or {}).get("id")) == str(IG_USER):
+                owners.append(p["id"])
+    except Exception as e:
+        print("me/accounts failed", e)
+    last = None
+    for owner in dict.fromkeys(owners):
+        try:
+            data = ig("GET", f"{owner}/conversations", platform="instagram", fields=fields, limit=25)
+            state["conv_owner"] = owner
+            return data.get("data", [])
+        except Exception as e:
+            last = e
+            print("conversations failed for", owner, e)
+    raise RuntimeError(f"DM inbox padh nahi paaye: {last}")
+
+
+def check_follow_gate(cfg, state, by_media, log, problems):
+    """People who commented a keyword were asked to follow and reply. When they reply,
+    check if they follow; if yes send the guide, if not remind them (once per reply)."""
+    gate = state.setdefault("gate", {})
+    waiting = {k: v for k, v in gate.items() if v.get("status") == "waiting"}
+    if not waiting:
+        return
+    convs = list_conversations(state)
+    for conv in convs:
+        for msg in (conv.get("messages") or {}).get("data", []):
+            frm = msg.get("from") or {}
+            uid, uname = str(frm.get("id", "")), (frm.get("username") or "").lower()
+            key = uid if uid in waiting else uname if uname in waiting else None
+            if not key:
+                continue
+            g = waiting[key]
+            if msg["created_time"] <= g["asked_at"] or msg["id"] == g.get("last_msg"):
+                break  # newest message first; nothing new from this person
+            g["last_msg"] = msg["id"]
+            name = frm.get("username") or g.get("name", "")
+            try:
+                prof = profile(uid)
+                if prof.get("is_user_follow_business"):
+                    send_dm(uid, guide_text(cfg, g["keyword"], name, by_media.get(g.get("media", ""))))
+                    g["status"] = "delivered"
+                    g["delivered_at"] = now().isoformat()
+                    log.append(f"✅ @{name} ne follow kiya → {g['keyword']} guide bheji")
+                else:
+                    send_dm(uid, fill(cfg.get("not_following_dm", ""), name=name, keyword=g["keyword"]))
+                    log.append(f"⏳ @{name} ne abhi follow nahi kiya → reminder bheja")
+            except Exception as e:
+                problems.append(f"Follow check fail (@{name}): {e}")
+            break
+    # give up on people who never answered within 7 days
+    cutoff = (now() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S+0000")
+    state["gate"] = {k: v for k, v in gate.items() if v.get("asked_at", "") > cutoff
+                     or (v.get("status") == "delivered" and v.get("delivered_at", "") > (now() - dt.timedelta(days=30)).isoformat())}
+
+
 def private_reply(comment_id, text):
     return ig("POST", f"{IG_USER}/messages",
               recipient=json.dumps({"comment_id": comment_id}),
@@ -153,6 +233,15 @@ def permission_text(granted):
     if not missing:
         return "✅ Saari zaroori permissions hain: " + ", ".join(NEEDED)
     return "❌ Ye permissions missing hain: " + ", ".join(missing)
+
+
+def inbox_ok(state):
+    try:
+        list_conversations(state)
+        return True
+    except Exception as e:
+        print(e)
+        return False
 
 
 def alert(state, text):
@@ -181,6 +270,10 @@ def run(state):
     budget = cfg.get("max_replies_per_run", 25)
     config_words = {k.upper(): v for k, v in cfg.get("keywords", {}).items()}
     by_media = queue_posts_by_media()
+    gate_on = cfg.get("follow_gate", False)
+    if gate_on and not inbox_ok(state):
+        gate_on = False  # can't read replies -> send the guide directly so nobody is left waiting
+        problems.append("Follow-gate ON hai par DM inbox padh nahi pa rahe, isliye guide seedha bhej rahe hain.")
 
     media = ig("GET", f"{IG_USER}/media", fields="id,caption,comments_count,timestamp,permalink",
                limit=cfg.get("check_last_posts", 10)).get("data", [])
@@ -193,7 +286,7 @@ def run(state):
         post = by_media.get(str(m["id"]))
         post_words = post_keywords(post) | caption_keywords(m.get("caption"))
         url = f"{m['id']}/comments"
-        params = {"fields": "id,text,username,timestamp,replies{username}", "limit": 50}
+        params = {"fields": "id,text,username,from,timestamp,replies{username}", "limit": 50}
         for _page in range(4):
             data = ig("GET", url, **params)
             for c in data.get("data", []):
@@ -217,15 +310,30 @@ def run(state):
                 try:
                     if word:
                         dm_sent = False
-                        if cfg.get("send_dm", True):
-                            tmpl = config_words.get(word, {}).get("dm") or cfg.get("default_dm", "")
-                            dm = fill(tmpl, name=name, keyword=word, post_summary=post_summary(post))
+                        uid = str((c.get("from") or {}).get("id") or "")
+                        gate = state.setdefault("gate", {})
+                        gkey = uid or name.lower()
+                        follow_gate = gate_on
+                        before = gate.get(gkey, {})
+                        if follow_gate and before.get("keyword") == word:
+                            # already waiting -> don't ask again; already followed -> send the guide directly
+                            follow_gate = "skip" if before.get("status") == "waiting" else False
+                        if cfg.get("send_dm", True) and follow_gate != "skip":
+                            if follow_gate:
+                                dm = fill(cfg.get("follow_gate_dm", ""), name=name, keyword=word)
+                            else:
+                                dm = guide_text(cfg, word, name, post)
                             try:
                                 private_reply(cid, dm)
                                 dm_sent = True
+                                if follow_gate:
+                                    gate[gkey] = {"status": "waiting", "keyword": word, "name": name,
+                                                  "media": str(m["id"]), "asked_at": c["timestamp"]}
                             except Exception as e:
                                 problems.append(f"DM fail (@{name}): {e}")
-                        if dm_sent:
+                        if dm_sent and follow_gate:
+                            pub = random.choice(cfg.get("follow_gate_public_replies") or ["@{name} DM check करा 📩"])
+                        elif dm_sent or follow_gate == "skip":
                             pub = random.choice(cfg.get("keyword_public_replies") or ["@{name} DM check करा 📩"])
                         else:
                             pub = cfg.get("keyword_public_reply_if_dm_fails",
@@ -259,6 +367,12 @@ def run(state):
                 break
             params["after"] = after
 
+    if gate_on:
+        try:
+            check_follow_gate(cfg, state, by_media, log, problems)
+        except Exception as e:
+            problems.append(str(e))
+
     # forget ids older than 30 days so the file stays small
     cutoff = now() - dt.timedelta(days=30)
     state["done"] = {k: v for k, v in done.items() if dt.datetime.fromisoformat(v) > cutoff}
@@ -276,7 +390,10 @@ def run(state):
                 f"replies: {len(log)}, errors: {len(problems)}\n"
                 f"{permission_text(permissions())}\n"
                 f"Auto-reply: {'ON' if cfg.get('enabled', True) else 'OFF'}, "
-                f"DM: {'ON' if cfg.get('send_dm', True) else 'OFF'}")
+                f"DM: {'ON' if cfg.get('send_dm', True) else 'OFF'}, "
+                f"Follow-gate: {'ON' if cfg.get('follow_gate') else 'OFF'}"
+                + (f", DM inbox: {'✅ padh pa rahe hain' if inbox_ok(state) else '❌ nahi padh pa rahe'}"
+                   if cfg.get('follow_gate') else ""))
 
 
 if __name__ == "__main__":

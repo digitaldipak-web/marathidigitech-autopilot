@@ -1,5 +1,5 @@
 {
-  "_help": "Comment auto-reply settings. Edit on GitHub (pencil icon) and Commit. {name} = commenter's @username, {keyword} = the word they commented. DM text max ~950 characters.",
+  "_help": "Comment auto-reply settings. Edit on GitHub (pencil icon) and Commit. {name} = commenter's @username, {keyword} = the word they commented. DM text max ~950 characters. follow_gate true = pehle follow karne bolo, follow verify karke guide bhejo. Har keyword me \"link\" me PDF/Google Drive link daal sakte ho.",
   "enabled": true,
   "send_dm": true,
   "reply_to_other_comments": true,
@@ -8,6 +8,16 @@
   "max_comment_age_days": 7,
   "max_replies_per_run": 25,
   "telegram_summary": true,
+
+  "follow_gate": true,
+  "follow_gate_dm": "नमस्कार {name} 🙏 '{keyword}' guide तयार आहे! 📩\n\nफक्त एक step: आधी @marathidigitech ला Follow करा ✅ आणि मग इथे 'DONE' असा reply करा. Follow check करून लगेच guide पाठवतो!",
+  "not_following_dm": "{name}, अजून follow दिसत नाही 🙂 @marathidigitech ला Follow करा आणि पुन्हा 'DONE' लिहा, मग guide लगेच येईल 📩",
+
+  "follow_gate_public_replies": [
+    "@{name} DM check करा 📩",
+    "@{name} 🙌 तुम्हाला DM केला आहे, check करा!",
+    "@{name} Inbox check करा 📩 guide साठी एक छोटा step आहे!"
+  ],
 
   "keyword_public_replies": [
     "@{name} DM check करा 📩 तुम्हाला guide पाठवली आहे!",
@@ -18,6 +28,7 @@
 
   "keywords": {
     "GROWTH": {
+      "link": "",
       "dm": "नमस्कार {name} 🙏 'GROWTH' comment केल्याबद्दल धन्यवाद!\n\nReels वर views वाढवण्यासाठी 5 सोपे बदल:\n\n1️⃣ पहिल्या 2 सेकंदात hook: समस्या थेट सांगा (\"Reels वर views येत नाहीत?\")\n2️⃣ फक्त trending गाणी नको, तुमच्या आवाजात मराठीत उपयोगी माहिती द्या\n3️⃣ एका Reel मध्ये एकच मुद्दा, 15 ते 30 सेकंद पुरेसे\n4️⃣ On-screen text ठेवा, बरेच लोक आवाज बंद ठेवून बघतात\n5️⃣ Comments ला reply करा आणि त्याच प्रश्नांवर पुढचा Reel बनवा\n\nआठवड्यातून किमान 3 Reels, 30 दिवस सातत्याने करा आणि बदल बघा 💪\n\nतुमची सगळ्यात मोठी अडचण काय आहे? इथेच reply करा, मी नक्की मदत करेन.\n- @marathidigitech"
     }
   },
