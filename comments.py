@@ -139,6 +139,33 @@ def guide_text(cfg, word, name, post):
     return text
 
 
+PROFILE_URL = {"url": ""}
+
+
+def gate_messages(text, cfg):
+    """Richest first: button 'Follow करा' (opens profile) + quick reply 'Follow केलं ✅', then simpler."""
+    btn = cfg.get("follow_button", "👤 Follow करा")
+    quick = [{"content_type": "text", "title": cfg.get("followed_button", "Follow केलं ✅")[:20],
+              "payload": "FOLLOWED"}]
+    tpl = {"type": "template", "payload": {"template_type": "button", "text": text[:640],
+           "buttons": [{"type": "web_url", "url": PROFILE_URL["url"], "title": btn[:20]}]}}
+    plain = (text + "\n\n👉 " + PROFILE_URL["url"])[:990]  # no button? give the profile link instead
+    return [{"attachment": tpl, "quick_replies": quick}, {"text": plain, "quick_replies": quick},
+            {"text": plain}]
+
+
+def send_variants(recipient, variants):
+    last = None
+    for v in variants:
+        try:
+            return ig("POST", f"{IG_USER}/messages", recipient=json.dumps(recipient),
+                      message=json.dumps(v, ensure_ascii=False))
+        except Exception as e:
+            last = e
+            print("message variant failed, trying simpler one:", e)
+    raise last
+
+
 def send_dm(igsid, text):
     return ig("POST", f"{IG_USER}/messages", recipient=json.dumps({"id": igsid}),
               message=json.dumps({"text": text[:990]}, ensure_ascii=False))
@@ -199,7 +226,8 @@ def check_follow_gate(cfg, state, by_media, log, problems):
                     g["delivered_at"] = now().isoformat()
                     log.append(f"✅ @{name} ne follow kiya → {g['keyword']} guide bheji")
                 else:
-                    send_dm(uid, fill(cfg.get("not_following_dm", ""), name=name, keyword=g["keyword"]))
+                    send_variants({"id": uid}, gate_messages(
+                        fill(cfg.get("not_following_dm", ""), name=name, keyword=g["keyword"]), cfg))
                     log.append(f"⏳ @{name} ne abhi follow nahi kiya → reminder bheja")
             except Exception as e:
                 problems.append(f"Follow check fail (@{name}): {e}")
@@ -265,6 +293,7 @@ def run(state):
 
     me = ig("GET", IG_USER, fields="username")
     my_name = me.get("username", "").lower()
+    PROFILE_URL["url"] = f"https://www.instagram.com/{my_name}/"
     ignore = {u.lower().lstrip("@") for u in cfg.get("ignore_usernames", [])} | {my_name}
     max_age = dt.timedelta(days=cfg.get("max_comment_age_days", 7))
     budget = cfg.get("max_replies_per_run", 25)
@@ -324,7 +353,10 @@ def run(state):
                             else:
                                 dm = guide_text(cfg, word, name, post)
                             try:
-                                private_reply(cid, dm)
+                                if follow_gate:
+                                    send_variants({"comment_id": cid}, gate_messages(dm, cfg))
+                                else:
+                                    private_reply(cid, dm)
                                 dm_sent = True
                                 if follow_gate:
                                     gate[gkey] = {"status": "waiting", "keyword": word, "name": name,
