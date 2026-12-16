@@ -144,7 +144,7 @@ def guide_text(cfg, word, name, post):
 PROFILE_URL = {"url": ""}
 
 
-def gate_messages(text, cfg):
+def gate_messages(text, cfg, quick_reply=True):
     """Richest first: button 'Follow करा' (opens profile) + quick reply 'Follow केलं ✅', then simpler."""
     btn = cfg.get("follow_button", "👤 Follow करा")
     quick = [{"content_type": "text", "title": cfg.get("followed_button", "Follow केलं ✅")[:20],
@@ -152,6 +152,8 @@ def gate_messages(text, cfg):
     tpl = {"type": "template", "payload": {"template_type": "button", "text": text[:640],
            "buttons": [{"type": "web_url", "url": PROFILE_URL["url"], "title": btn[:20]}]}}
     plain = (text + "\n\n👉 " + PROFILE_URL["url"])[:990]  # no button? give the profile link instead
+    if not quick_reply:
+        return [{"attachment": tpl}, {"text": plain}]
     return [{"attachment": tpl, "quick_replies": quick}, {"text": plain, "quick_replies": quick},
             {"text": plain}]
 
@@ -387,7 +389,8 @@ def run(state):
                                 if follow_gate:
                                     send_variants({"comment_id": cid}, gate_messages(dm, cfg))
                                 else:
-                                    private_reply(cid, dm)
+                                    # guide + "Follow करा" button (falls back to plain text)
+                                    send_variants({"comment_id": cid}, gate_messages(dm, cfg, quick_reply=False))
                                 dm_sent = True
                                 if follow_gate:
                                     gate[gkey] = {"status": "waiting", "keyword": word, "name": name,

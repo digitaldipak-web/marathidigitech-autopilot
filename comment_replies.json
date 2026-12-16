@@ -8,7 +8,7 @@
   "max_comment_age_days": 7,
   "max_replies_per_run": 25,
   "telegram_summary": true,
-  "follow_gate": true,
+  "follow_gate": false,
   "follow_gate_dm": "नमस्कार {name} 🙏\n'{keyword}' guide तयार आहे 📩\n\n1️⃣ खालचं बटण दाबून Follow करा\n2️⃣ मग 'Follow केलं ✅' दाबा\n\nलगेच guide येईल!",
   "follow_button": "👤 Follow करा",
   "followed_button": "Follow केलं ✅",
