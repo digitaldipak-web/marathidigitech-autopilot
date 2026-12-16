@@ -1,0 +1,36 @@
+{
+  "_help": "Comment auto-reply settings. Edit on GitHub (pencil icon) and Commit. {name} = commenter's @username, {keyword} = the word they commented. DM text max ~950 characters.",
+  "enabled": true,
+  "send_dm": true,
+  "reply_to_other_comments": true,
+  "use_gemini_for_other_comments": true,
+  "check_last_posts": 10,
+  "max_comment_age_days": 7,
+  "max_replies_per_run": 25,
+  "telegram_summary": true,
+
+  "keyword_public_replies": [
+    "@{name} DM check करा 📩 तुम्हाला guide पाठवली आहे!",
+    "@{name} Done ✅ Inbox मध्ये guide पाठवली आहे, नक्की बघा!",
+    "@{name} पाठवलं! 📩 DM check करा आणि काही प्रश्न असेल तर विचारा.",
+    "@{name} 🙌 Guide तुमच्या DM मध्ये आहे. Follow करा म्हणजे पुढच्या tips miss होणार नाहीत!"
+  ],
+
+  "keywords": {
+    "GROWTH": {
+      "dm": "नमस्कार {name} 🙏 'GROWTH' comment केल्याबद्दल धन्यवाद!\n\nReels वर views वाढवण्यासाठी 5 सोपे बदल:\n\n1️⃣ पहिल्या 2 सेकंदात hook: समस्या थेट सांगा (\"Reels वर views येत नाहीत?\")\n2️⃣ फक्त trending गाणी नको, तुमच्या आवाजात मराठीत उपयोगी माहिती द्या\n3️⃣ एका Reel मध्ये एकच मुद्दा, 15 ते 30 सेकंद पुरेसे\n4️⃣ On-screen text ठेवा, बरेच लोक आवाज बंद ठेवून बघतात\n5️⃣ Comments ला reply करा आणि त्याच प्रश्नांवर पुढचा Reel बनवा\n\nआठवड्यातून किमान 3 Reels, 30 दिवस सातत्याने करा आणि बदल बघा 💪\n\nतुमची सगळ्यात मोठी अडचण काय आहे? इथेच reply करा, मी नक्की मदत करेन.\n- @marathidigitech"
+    }
+  },
+
+  "default_dm": "नमस्कार {name} 🙏 '{keyword}' comment केल्याबद्दल धन्यवाद!\n\n{post_summary}\n\nकाही प्रश्न असेल तर इथेच reply करा.\n- @marathidigitech",
+
+  "other_comment_replies": [
+    "धन्यवाद @{name} 🙏",
+    "@{name} Thank you! 😊 असेच support करत रहा 🙌",
+    "@{name} 🙌🔥 धन्यवाद!"
+  ],
+
+  "gemini_style": "You reply to Instagram comments for @marathidigitech, a Marathi digital marketing and AI tips creator. Reply in the same language as the comment (Marathi, Hindi or English, natural mix like 'Reel', 'reach'). Friendly, short (max 20 words), 0 to 2 emoji, no hashtags, no links, never promise anything, never mention a price. If it is a question you can't answer in one line, say you'll make a post on it or ask them to DM. If the comment is spam, rude or just emojis, reply with a short thank you.",
+
+  "ignore_usernames": []
+}
