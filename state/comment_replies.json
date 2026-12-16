@@ -2,7 +2,8 @@
  "done": {
   "18120409015833028": "2026-12-16T07:59:26.267082+00:00",
   "18202215436395992": "2026-12-16T07:59:33.733493+00:00",
-  "18104706773384176": "2026-12-16T08:17:22.169163+00:00"
+  "18104706773384176": "2026-12-16T08:17:22.169163+00:00",
+  "17923015554469301": "2026-12-16T08:31:16.716191+00:00"
  },
  "conv_owner": "17841434680043060",
  "gate": {
@@ -11,7 +12,16 @@
    "keyword": "GROWTH",
    "name": "barbie_tanu_02",
    "media": "18035747753920335",
-   "asked_at": "2026-12-16T08:16:09+0000"
+   "asked_at": "2026-12-16T08:16:09+0000",
+   "last_msg": "bmV3X2lnX2RtX2l0ZAW06MTpJR01lc3NhZA2VJRDoxNzg0MTQzNDY4MDA0MzA2MDozNDAyODIzNjY4NDE3MTAzMDEyNDQyNzYwMTgxMjk5MTkzMTcwMjQ6MzMxNTYzNDU3ODcyNjAzNTUyNjIyMjk0MjIyNDkzNDUwMjQZD"
+  },
+  "1592866602601578": {
+   "status": "waiting",
+   "keyword": "GROWTH",
+   "name": "prachi4s",
+   "media": "18035747753920335",
+   "asked_at": "2026-12-16T08:30:07+0000"
   }
- }
+ },
+ "last_alert": 1797409887.2194147
 }
